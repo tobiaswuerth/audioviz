@@ -1,0 +1,248 @@
+.pipeline-editor {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid rgba(102, 252, 241, 0.1);
+    background: #1a1e24;
+}
+
+/* Toolbox */
+.pe-toolbox {
+    width: 160px;
+    min-width: 160px;
+    background: #151920;
+    border-right: 1px solid rgba(102, 252, 241, 0.15);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.pe-toolbox-title {
+    padding: 10px 12px;
+    font-weight: 700;
+    font-size: 13px;
+    color: #66FCF1;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px solid rgba(102, 252, 241, 0.15);
+}
+
+.pe-toolbox-group {
+    padding: 0;
+}
+
+.pe-toolbox-cat {
+    padding: 8px 12px 4px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-left: 3px solid transparent;
+}
+
+.pe-toolbox-item {
+    padding: 6px 12px 6px 18px;
+    font-size: 12px;
+    color: #C5C6C7;
+    cursor: grab;
+    transition: background 0.15s;
+    user-select: none;
+}
+
+.pe-toolbox-item:hover {
+    background: rgba(102, 252, 241, 0.08);
+    color: #fff;
+}
+
+.pe-toolbox-item:active {
+    cursor: grabbing;
+}
+
+/* Canvas */
+.pe-canvas {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 50% 50%, rgba(31, 40, 51, 0.6) 0%, #0d1015 70%),
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+    background-size: 100% 100%, 30px 30px, 30px 30px;
+}
+
+.pe-wires {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    transform-origin: 0 0;
+}
+
+.pe-wire {
+    fill: none;
+    stroke: rgba(102, 252, 241, 0.6);
+    stroke-width: 2;
+    pointer-events: stroke;
+    cursor: pointer;
+}
+
+.pe-wire:hover {
+    stroke: #66FCF1;
+    stroke-width: 3;
+}
+
+.pe-wire-temp {
+    stroke: rgba(102, 252, 241, 0.4);
+    stroke-dasharray: 6 4;
+    pointer-events: none;
+}
+
+.pe-node-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+}
+
+/* Nodes */
+.pe-node {
+    position: absolute;
+    width: 180px;
+    background: #1c2129;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    user-select: none;
+    will-change: transform;
+}
+
+.pe-node-header {
+    padding: 6px 10px;
+    border-radius: 10px 10px 0 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0B0C10;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.pe-node-delete {
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    opacity: 0.4;
+    transition: opacity 0.15s;
+}
+
+.pe-node-delete:hover {
+    opacity: 1;
+}
+
+.pe-node-body {
+    padding: 8px 0;
+}
+
+/* Ports */
+.pe-ports-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.pe-ports-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.pe-inputs {
+    align-items: flex-start;
+}
+
+.pe-outputs {
+    align-items: flex-end;
+}
+
+.pe-port {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    color: #999;
+}
+
+.pe-port-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #555;
+    border: 2px solid #888;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+}
+
+.pe-port-dot:hover {
+    background: #66FCF1;
+    border-color: #66FCF1;
+    box-shadow: 0 0 8px rgba(102, 252, 241, 0.6);
+}
+
+.pe-port-label {
+    white-space: nowrap;
+}
+
+/* Params */
+.pe-params {
+    padding: 6px 10px 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    margin-top: 4px;
+}
+
+.pe-param-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.pe-param-row label {
+    font-size: 10px;
+    color: #777;
+    flex-shrink: 0;
+}
+
+.pe-param-input {
+    width: 70px;
+    background: #0d1015;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    color: #C5C6C7;
+    font-size: 11px;
+    padding: 2px 5px;
+    outline: none;
+}
+
+.pe-param-input:focus {
+    border-color: rgba(102, 252, 241, 0.5);
+}
+
+select.pe-param-input {
+    width: 80px;
+}
+
+input[type="color"].pe-param-input {
+    padding: 0;
+    height: 22px;
+    width: 40px;
+}

@@ -1,0 +1,16 @@
+{
+  "name": "audio-viz",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tonejs/midi": "^2.0.28",
+    "tone": "^15.1.22"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}
