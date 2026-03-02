@@ -2,7 +2,6 @@ export class EntityRenderer {
     constructor(container) {
         this.container = container;
         this.canvas = null;
-        this.ctx = null;
         this.init();
     }
 
@@ -11,8 +10,7 @@ export class EntityRenderer {
         this.canvas.style.cssText = 'width:100%;height:100%;display:block;';
         this.container.appendChild(this.canvas);
         this.resize();
-        const ro = new ResizeObserver(() => this.resize());
-        ro.observe(this.container);
+        new ResizeObserver(() => this.resize()).observe(this.container);
     }
 
     resize() {
@@ -29,7 +27,6 @@ export class EntityRenderer {
 
         ctx.fillStyle = `rgba(5,6,8,${trail || 0.15})`;
         ctx.fillRect(0, 0, W, H);
-
         if (!entities) return;
 
         for (const e of entities) {
@@ -37,23 +34,37 @@ export class EntityRenderer {
             const y = e.y * H;
             ctx.globalAlpha = e.alpha ?? 1;
 
+            // Glow layer
             if (e.glow && e.glow > 0) {
-                const gr = e.type === 'circle' ? (e.radius || 10) * e.glow : Math.max(e.width || 10, e.height || 10) * e.glow * 0.5;
+                const gr = (e.radius || Math.max(e.width || 10, e.height || 10) * 0.5) * e.glow;
+                const savedAlpha = ctx.globalAlpha;
+                ctx.globalAlpha = (e.alpha ?? 1) * 0.6;
                 const grad = ctx.createRadialGradient(x, y, 0, x, y, gr);
-                grad.addColorStop(0, e.color + 'aa');
-                grad.addColorStop(1, e.color + '00');
+                grad.addColorStop(0, e.color || '#66FCF1');
+                grad.addColorStop(1, 'transparent');
                 ctx.beginPath();
                 ctx.arc(x, y, gr, 0, Math.PI * 2);
                 ctx.fillStyle = grad;
                 ctx.fill();
+                ctx.globalAlpha = savedAlpha;
             }
 
             ctx.fillStyle = e.color || '#66FCF1';
+            ctx.strokeStyle = e.color || '#66FCF1';
+            ctx.lineWidth = e.lineWidth || 2;
 
-            if (e.type === 'circle') {
+            if (e.type === 'arc') {
+                ctx.beginPath();
+                ctx.arc(x, y, e.radius || 10, e.arcStart || 0, e.arcEnd || Math.PI * 2);
+                ctx.stroke();
+            } else if (e.type === 'circle') {
                 ctx.beginPath();
                 ctx.arc(x, y, e.radius || 10, 0, Math.PI * 2);
-                ctx.fill();
+                if (e.strokeOnly) {
+                    ctx.stroke();
+                } else {
+                    ctx.fill();
+                }
             } else if (e.type === 'rect') {
                 const w = e.width || 20;
                 const h = e.height || 10;
@@ -65,7 +76,6 @@ export class EntityRenderer {
 
     clear() {
         if (!this.canvas) return;
-        const ctx = this.canvas.getContext('2d');
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.canvas.getContext('2d').clearRect(0, 0, this.canvas.width, this.canvas.height);
     }
 }

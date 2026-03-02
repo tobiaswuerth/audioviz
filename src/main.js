@@ -32,16 +32,28 @@ document.addEventListener("DOMContentLoaded", () => {
     let playing = false;
     let startT = 0, pauseT = 0, curT = 0, rafId = null;
 
-    // Seed a default pipeline
-    const notesNode = engine.addNode('activeNotes', 30, 30);
-    const spawnNode = engine.addNode('spawnCircle', 280, 10);
-    const colorNode = engine.addNode('setColor', 530, 10);
-    const glowNode = engine.addNode('glow', 530, 170);
-    const renderNode = engine.addNode('render', 780, 60);
-    engine.connect(notesNode.id, 'notes', spawnNode.id, 'notes');
-    engine.connect(spawnNode.id, 'entities', colorNode.id, 'entities');
-    engine.connect(colorNode.id, 'entities', glowNode.id, 'entities');
-    engine.connect(glowNode.id, 'entities', renderNode.id, 'entities');
+    // Seed: Active Notes → 3x Track Filter → Pulse & Split → Glow → Render
+    const notes = engine.addNode('activeNotes', 20, 60);
+    const filterSpawn = engine.addNode('trackFilter', 240, 0);
+    filterSpawn.params.track = 1;  // bass → spawn
+    const filterSplit = engine.addNode('trackFilter', 240, 120);
+    filterSplit.params.track = 3;  // chords → split
+    const filterColor = engine.addNode('trackFilter', 240, 240);
+    filterColor.params.track = 5;  // melody → color modulation
+    const pulse = engine.addNode('pulseSplit', 490, 30);
+    const glow = engine.addNode('glow', 740, 30);
+    glow.params.intensity = 2.5;
+    const render = engine.addNode('render', 740, 180);
+    render.params.trail = 0.1;
+
+    engine.connect(notes.id, 'notes', filterSpawn.id, 'notes');
+    engine.connect(notes.id, 'notes', filterSplit.id, 'notes');
+    engine.connect(notes.id, 'notes', filterColor.id, 'notes');
+    engine.connect(filterSpawn.id, 'notes', pulse.id, 'spawn');
+    engine.connect(filterSplit.id, 'notes', pulse.id, 'split');
+    engine.connect(filterColor.id, 'notes', pulse.id, 'colorMod');
+    engine.connect(pulse.id, 'entities', glow.id, 'entities');
+    engine.connect(glow.id, 'entities', render.id, 'entities');
     editor.rebuildFromEngine();
 
     const resize = () => {

@@ -342,6 +342,167 @@ const NODE_TYPES = {
         })
     },
 
+    trackFilter: {
+        id: 'trackFilter',
+        label: 'Track Filter',
+        category: CATEGORIES.SOURCE,
+        inputs: [
+            { id: 'notes', label: 'Notes', type: PORT_TYPES.NOTES }
+        ],
+        outputs: [
+            { id: 'notes', label: 'Notes', type: PORT_TYPES.NOTES },
+            { id: 'count', label: 'Count', type: PORT_TYPES.NUMBER }
+        ],
+        defaults: { track: 1 },
+        params: [{ id: 'track', label: 'Track #', type: 'number' }],
+        process: (inputs, params) => {
+            const filtered = (inputs.notes || []).filter(n => n.track === params.track);
+            return { notes: filtered, count: filtered.length };
+        }
+    },
+
+    pulseSplit: {
+        id: 'pulseSplit',
+        label: 'Pulse & Split',
+        category: CATEGORIES.GENERATOR,
+        inputs: [
+            { id: 'spawn', label: 'Spawn', type: PORT_TYPES.NOTES },
+            { id: 'split', label: 'Split', type: PORT_TYPES.NOTES },
+            { id: 'colorMod', label: 'Color Mod', type: PORT_TYPES.NOTES }
+        ],
+        outputs: [
+            { id: 'entities', label: 'Entities', type: PORT_TYPES.ENTITIES }
+        ],
+        defaults: { growRate: 1.5, splitSpeed: 3, maxRadius: 150, baseColor: '#66FCF1' },
+        params: [
+            { id: 'growRate', label: 'Grow', type: 'number' },
+            { id: 'splitSpeed', label: 'Split V', type: 'number' },
+            { id: 'maxRadius', label: 'Max R', type: 'number' },
+            { id: 'baseColor', label: 'Color', type: 'color' }
+        ],
+        process: (inputs, params, state, mem) => {
+            if (!mem.pulses) mem.pulses = [];
+            if (!mem.fragments) mem.fragments = [];
+            if (!mem.lastSpawn) mem.lastSpawn = new Set();
+            if (!mem.lastSplit) mem.lastSplit = new Set();
+            if (!mem.hueShift) mem.hueShift = 0;
+
+            const spawnNotes = inputs.spawn || [];
+            const splitNotes = inputs.split || [];
+            const colorNotes = inputs.colorMod || [];
+
+            // Hue shift from color mod notes
+            if (colorNotes.length > 0) {
+                const avgMidi = colorNotes.reduce((s, n) => s + n.midi, 0) / colorNotes.length;
+                mem.hueShift = (avgMidi * 4) % 360;
+            }
+
+            // Detect new spawn triggers (note-on edge detection)
+            const curSpawn = new Set(spawnNotes.map(n => `${n.midi}-${n.time.toFixed(3)}`));
+            curSpawn.forEach(key => {
+                if (!mem.lastSpawn.has(key)) {
+                    mem.pulses.push({ radius: 5, alpha: 1, age: 0 });
+                }
+            });
+            mem.lastSpawn = curSpawn;
+
+            // Detect new split triggers
+            const curSplit = new Set(splitNotes.map(n => `${n.midi}-${n.time.toFixed(3)}`));
+            let doSplit = false;
+            curSplit.forEach(key => {
+                if (!mem.lastSplit.has(key)) doSplit = true;
+            });
+            mem.lastSplit = curSplit;
+
+            // Split largest pulse into 4 fragments
+            if (doSplit && mem.pulses.length > 0) {
+                // Pick the largest pulse
+                let maxIdx = 0;
+                mem.pulses.forEach((p, i) => { if (p.radius > mem.pulses[maxIdx].radius) maxIdx = i; });
+                const pulse = mem.pulses.splice(maxIdx, 1)[0];
+                const dirs = [
+                    { dx: 1, dy: 0, arcStart: -Math.PI / 4, arcEnd: Math.PI / 4 },
+                    { dx: 0, dy: -1, arcStart: -3 * Math.PI / 4, arcEnd: -Math.PI / 4 },
+                    { dx: -1, dy: 0, arcStart: 3 * Math.PI / 4, arcEnd: 5 * Math.PI / 4 },
+                    { dx: 0, dy: 1, arcStart: Math.PI / 4, arcEnd: 3 * Math.PI / 4 }
+                ];
+                dirs.forEach(d => {
+                    mem.fragments.push({
+                        x: 0.5, y: 0.5,
+                        vx: d.dx * params.splitSpeed * 0.005,
+                        vy: d.dy * params.splitSpeed * 0.005,
+                        radius: pulse.radius,
+                        arcStart: d.arcStart,
+                        arcEnd: d.arcEnd,
+                        alpha: pulse.alpha,
+                        age: 0
+                    });
+                });
+            }
+
+            // Grow pulses
+            mem.pulses.forEach(p => {
+                p.radius += params.growRate;
+                if (p.radius > params.maxRadius) p.radius = params.maxRadius;
+            });
+
+            // Update fragments
+            for (let i = mem.fragments.length - 1; i >= 0; i--) {
+                const f = mem.fragments[i];
+                f.x += f.vx;
+                f.y += f.vy;
+                f.age++;
+                f.alpha = Math.max(0, 1 - f.age / 60);
+                f.radius *= 0.995;
+                if (f.alpha <= 0 || f.x < -0.3 || f.x > 1.3 || f.y < -0.3 || f.y > 1.3) {
+                    mem.fragments.splice(i, 1);
+                }
+            }
+
+            // Remove old pulses
+            mem.pulses = mem.pulses.filter(p => p.alpha > 0);
+
+            // Build entities
+            const entities = [];
+            const hue = mem.hueShift;
+
+            mem.pulses.forEach(p => {
+                entities.push({
+                    type: 'circle', x: 0.5, y: 0.5,
+                    radius: p.radius,
+                    color: `hsl(${hue}, 80%, 60%)`,
+                    alpha: 0.6,
+                    glow: 2.5,
+                    strokeOnly: true,
+                    lineWidth: 2
+                });
+                // Inner glow core
+                entities.push({
+                    type: 'circle', x: 0.5, y: 0.5,
+                    radius: p.radius * 0.3,
+                    color: `hsl(${(hue + 40) % 360}, 90%, 70%)`,
+                    alpha: 0.25,
+                    glow: 3
+                });
+            });
+
+            mem.fragments.forEach(f => {
+                entities.push({
+                    type: 'arc', x: f.x, y: f.y,
+                    radius: f.radius,
+                    arcStart: f.arcStart,
+                    arcEnd: f.arcEnd,
+                    color: `hsl(${(hue + f.age * 2) % 360}, 75%, 55%)`,
+                    alpha: f.alpha,
+                    glow: 1.5,
+                    lineWidth: 3
+                });
+            });
+
+            return { entities };
+        }
+    },
+
     render: {
         id: 'render',
         label: 'Render',
@@ -350,7 +511,7 @@ const NODE_TYPES = {
             { id: 'entities', label: 'Entities', type: PORT_TYPES.ENTITIES }
         ],
         outputs: [],
-        defaults: { trail: 0.15 },
+        defaults: { trail: 0.12 },
         params: [{ id: 'trail', label: 'Trail', type: 'number' }],
         process: (inputs, params) => ({
             _render: { entities: inputs.entities || [], trail: params.trail }
