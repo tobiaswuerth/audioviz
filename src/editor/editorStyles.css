@@ -66,10 +66,42 @@
     position: relative;
     overflow: hidden;
     background:
-        radial-gradient(circle at 50% 50%, rgba(31, 40, 51, 0.6) 0%, #0d1015 70%),
-        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-    background-size: 100% 100%, 30px 30px, 30px 30px;
+        radial-gradient(circle at 50% 50%, rgba(31, 40, 51, 0.6) 0%, #0d1015 70%);
+    --grid-size: 30px;
+    --grid-color: rgba(102, 252, 241, 0.06);
+}
+
+.pe-grid {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.pe-auto-align {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    z-index: 10;
+    background: rgba(21, 25, 32, 0.9);
+    border: 1px solid rgba(102, 252, 241, 0.3);
+    color: #66FCF1;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    backdrop-filter: blur(6px);
+}
+
+.pe-auto-align:hover {
+    background: rgba(102, 252, 241, 0.15);
+    border-color: #66FCF1;
+    box-shadow: 0 0 12px rgba(102, 252, 241, 0.3);
 }
 
 .pe-wires {

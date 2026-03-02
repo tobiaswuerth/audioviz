@@ -58,6 +58,13 @@ export class PipelineEditor {
         this.canvasArea.className = 'pe-canvas';
         this.container.appendChild(this.canvasArea);
 
+        // Grid canvas (behind everything)
+        this.gridCanvas = document.createElement('canvas');
+        this.gridCanvas.className = 'pe-grid';
+        this.canvasArea.appendChild(this.gridCanvas);
+        this._resizeGrid();
+        new ResizeObserver(() => this._resizeGrid()).observe(this.canvasArea);
+
         // SVG for wires
         this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         this.svg.classList.add('pe-wires');
@@ -73,6 +80,13 @@ export class PipelineEditor {
         this.tempWire.classList.add('pe-wire', 'pe-wire-temp');
         this.tempWire.style.display = 'none';
         this.svg.appendChild(this.tempWire);
+
+        // Auto-align button
+        const alignBtn = document.createElement('button');
+        alignBtn.className = 'pe-auto-align';
+        alignBtn.textContent = '⬡ Auto Align';
+        alignBtn.addEventListener('click', () => this.autoAlign());
+        this.canvasArea.appendChild(alignBtn);
     }
 
     bindEvents() {
@@ -95,7 +109,7 @@ export class PipelineEditor {
         // Pan
         this.canvasArea.addEventListener('mousedown', e => {
             if (e.target === this.canvasArea || e.target === this.nodeLayer || e.target === this.svg) {
-                if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
+                if (e.button === 0 || e.button === 1) {
                     this.panning = true;
                     this.panStart = { x: e.clientX - this.offsetX, y: e.clientY - this.offsetY };
                     e.preventDefault();
@@ -133,11 +147,30 @@ export class PipelineEditor {
                 this.tempWire.style.display = 'none';
             }
         });
+
+        // Scroll-to-zoom (zoom toward cursor)
+        this.canvasArea.addEventListener('wheel', e => {
+            e.preventDefault();
+            const rect = this.canvasArea.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+
+            const oldZoom = this.zoom;
+            const delta = e.deltaY > 0 ? 0.9 : 1.1;
+            this.zoom = Math.max(0.2, Math.min(3, this.zoom * delta));
+
+            // Adjust offset so zoom centers on cursor position
+            this.offsetX = mx - (mx - this.offsetX) * (this.zoom / oldZoom);
+            this.offsetY = my - (my - this.offsetY) * (this.zoom / oldZoom);
+
+            this.updateTransform();
+        }, { passive: false });
     }
 
     updateTransform() {
         this.nodeLayer.style.transform = `translate(${this.offsetX}px, ${this.offsetY}px) scale(${this.zoom})`;
         this.svg.style.transform = `translate(${this.offsetX}px, ${this.offsetY}px) scale(${this.zoom})`;
+        this._drawGrid();
     }
 
     renderNode(node) {
@@ -328,6 +361,146 @@ export class PipelineEditor {
     drawTempWire(x1, y1, x2, y2) {
         const dx = Math.abs(x2 - x1) * 0.5;
         this.tempWire.setAttribute('d', `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`);
+    }
+
+    autoAlign() {
+        const NODE_W = 190;   // node width + margin
+        const NODE_H_EST = 120; // estimated node height
+        const GAP_X = 60;
+        const GAP_Y = 25;
+        const PAD = 40;
+
+        const ids = [...this.engine.nodes.keys()];
+        if (ids.length === 0) return;
+
+        // Build adjacency: who feeds into whom
+        const inEdges = new Map();  // nodeId → Set of source nodeIds
+        const outEdges = new Map(); // nodeId → Set of target nodeIds
+        ids.forEach(id => { inEdges.set(id, new Set()); outEdges.set(id, new Set()); });
+        this.engine.connections.forEach(c => {
+            if (inEdges.has(c.to) && outEdges.has(c.from)) {
+                inEdges.get(c.to).add(c.from);
+                outEdges.get(c.from).add(c.to);
+            }
+        });
+
+        // Assign layers via longest path from roots (BFS-topo)
+        const layer = new Map();
+        // Start: nodes with no inputs get layer 0
+        const queue = [];
+        ids.forEach(id => {
+            if (inEdges.get(id).size === 0) {
+                layer.set(id, 0);
+                queue.push(id);
+            }
+        });
+        // BFS forward pass
+        while (queue.length > 0) {
+            const cur = queue.shift();
+            const curLayer = layer.get(cur);
+            outEdges.get(cur).forEach(child => {
+                const newL = curLayer + 1;
+                if (!layer.has(child) || layer.get(child) < newL) {
+                    layer.set(child, newL);
+                }
+                // Push if all parents are layered
+                const allParentsLayered = [...inEdges.get(child)].every(p => layer.has(p));
+                if (allParentsLayered && !queue.includes(child)) {
+                    queue.push(child);
+                }
+            });
+        }
+        // Handle any un-layered nodes (cycles or disconnected)
+        ids.forEach(id => { if (!layer.has(id)) layer.set(id, 0); });
+
+        // Group nodes by layer
+        const layers = new Map(); // layerIndex → [nodeId]
+        layer.forEach((l, id) => {
+            if (!layers.has(l)) layers.set(l, []);
+            layers.get(l).push(id);
+        });
+
+        // Order within layers by median of connected parents' positions
+        const pos = new Map(); // nodeId → {col, row}
+        const sortedLayerIndices = [...layers.keys()].sort((a, b) => a - b);
+        sortedLayerIndices.forEach(li => {
+            const nodesInLayer = layers.get(li);
+            // Compute median position of parents for ordering
+            nodesInLayer.sort((a, b) => {
+                const mediansA = [...inEdges.get(a)].map(p => pos.has(p) ? pos.get(p).row : 0);
+                const mediansB = [...inEdges.get(b)].map(p => pos.has(p) ? pos.get(p).row : 0);
+                const medA = mediansA.length > 0 ? mediansA.sort((x, y) => x - y)[Math.floor(mediansA.length / 2)] : 0;
+                const medB = mediansB.length > 0 ? mediansB.sort((x, y) => x - y)[Math.floor(mediansB.length / 2)] : 0;
+                return medA - medB;
+            });
+            nodesInLayer.forEach((id, row) => {
+                pos.set(id, { col: li, row });
+            });
+        });
+
+        // Render first so we can measure actual node heights
+        this.rebuildFromEngine();
+
+        // Measure actual DOM heights per node
+        const heights = new Map();
+        this.nodeLayer.querySelectorAll('.pe-node').forEach(el => {
+            heights.set(el.dataset.nodeId, el.offsetHeight);
+        });
+
+        // Assign pixel positions using actual heights per column
+        sortedLayerIndices.forEach(li => {
+            const nodesInLayer = layers.get(li);
+            let curY = PAD;
+            nodesInLayer.forEach(id => {
+                const node = this.engine.nodes.get(id);
+                if (!node) return;
+                node.x = PAD + li * (NODE_W + GAP_X);
+                node.y = curY;
+                curY += (heights.get(id) || 100) + GAP_Y;
+            });
+        });
+
+        // Re-render with correct positions
+        this.rebuildFromEngine();
+
+        // Reset pan/zoom to fit
+        this.offsetX = 0;
+        this.offsetY = 0;
+        this.zoom = 1;
+        this.updateTransform();
+    }
+
+    _resizeGrid() {
+        const c = this.gridCanvas;
+        c.width = this.canvasArea.clientWidth;
+        c.height = this.canvasArea.clientHeight;
+        this._drawGrid();
+    }
+
+    _drawGrid() {
+        const c = this.gridCanvas;
+        const ctx = c.getContext('2d');
+        const W = c.width, H = c.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const step = 30 * this.zoom;
+        if (step < 5) return; // too zoomed out to draw
+
+        const ox = ((this.offsetX % step) + step) % step;
+        const oy = ((this.offsetY % step) + step) % step;
+
+        ctx.strokeStyle = 'rgba(102, 252, 241, 0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = ox; x < W; x += step) {
+            ctx.moveTo(Math.round(x) + 0.5, 0);
+            ctx.lineTo(Math.round(x) + 0.5, H);
+        }
+        for (let y = oy; y < H; y += step) {
+            ctx.moveTo(0, Math.round(y) + 0.5);
+            ctx.lineTo(W, Math.round(y) + 0.5);
+        }
+        ctx.stroke();
     }
 
     clear() {

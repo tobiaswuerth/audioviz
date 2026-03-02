@@ -44,9 +44,13 @@
                     <h3>MIDI Timeline</h3>
                     <span id="track-info">Waiting for input...</span>
                 </div>
-                <div class="timeline-container" id="timeline-container">
-                    <canvas id="timeline-canvas"></canvas>
-                    <div id="playhead" class="playhead"></div>
+                <div class="timeline-row">
+                    <textarea id="midi-debug" class="midi-debug" readonly
+                        placeholder="Load a MIDI file to see track info..."></textarea>
+                    <div class="timeline-container" id="timeline-container">
+                        <canvas id="timeline-canvas"></canvas>
+                        <div id="playhead" class="playhead"></div>
+                    </div>
                 </div>
             </section>
         </main>

@@ -36,7 +36,7 @@ export class EntityRenderer {
 
             // Glow layer
             if (e.glow && e.glow > 0) {
-                const gr = (e.radius || Math.max(e.width || 10, e.height || 10) * 0.5) * e.glow;
+                const gr = Math.max(0.1, (e.radius || Math.max(e.width || 10, e.height || 10) * 0.5) * e.glow);
                 const savedAlpha = ctx.globalAlpha;
                 ctx.globalAlpha = (e.alpha ?? 1) * 0.6;
                 const grad = ctx.createRadialGradient(x, y, 0, x, y, gr);
@@ -55,11 +55,11 @@ export class EntityRenderer {
 
             if (e.type === 'arc') {
                 ctx.beginPath();
-                ctx.arc(x, y, e.radius || 10, e.arcStart || 0, e.arcEnd || Math.PI * 2);
+                ctx.arc(x, y, Math.max(0.1, e.radius || 10), e.arcStart || 0, e.arcEnd || Math.PI * 2);
                 ctx.stroke();
             } else if (e.type === 'circle') {
                 ctx.beginPath();
-                ctx.arc(x, y, e.radius || 10, 0, Math.PI * 2);
+                ctx.arc(x, y, Math.max(0.1, e.radius || 10), 0, Math.PI * 2);
                 if (e.strokeOnly) {
                     ctx.stroke();
                 } else {

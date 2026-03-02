@@ -256,6 +256,33 @@ input[type="file"] {
   font-weight: 400;
 }
 
+.timeline-row {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.midi-debug {
+  width: 220px;
+  min-width: 220px;
+  background: #0a0c10;
+  border: none;
+  border-right: 1px solid rgba(102, 252, 241, 0.1);
+  color: #8a8e94;
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  resize: none;
+  outline: none;
+  overflow-y: auto;
+}
+
+.midi-debug::placeholder {
+  color: #444;
+  font-style: italic;
+}
+
 .timeline-container {
   flex: 1;
   position: relative;
